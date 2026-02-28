@@ -15,6 +15,10 @@ images.background.src = 'assets/background.png';
 images.player.src = 'assets/player.png';
 images.zombie.src = 'assets/zombie.png';
 
+// Fallback if images fail to load after 3 seconds
+let imagesLoaded = false;
+setTimeout(() => { imagesLoaded = true; }, 3000);
+
 // Game state
 let state = {
     player: null,
@@ -131,8 +135,8 @@ class Player {
     }
 
     draw(context) {
-        // Draw player image
-        if (images.player.complete) {
+        // Draw player image if loaded, otherwise fallback
+        if (images.player.complete && images.player.naturalHeight !== 0) {
             context.drawImage(images.player, this.pos.x, this.pos.y, this.SIZE, this.SIZE);
         } else {
             // Fallback to blue square if image not loaded
@@ -204,8 +208,8 @@ class Zombie {
     }
 
     draw(context) {
-        // Draw zombie image
-        if (images.zombie.complete) {
+        // Draw zombie image if loaded, otherwise fallback
+        if (images.zombie.complete && images.zombie.naturalHeight !== 0) {
             context.drawImage(images.zombie, this.pos.x, this.pos.y, this.SIZE, this.SIZE);
         } else {
             // Fallback to green square if image not loaded
@@ -632,22 +636,22 @@ function drawHowTo() {
 }
 
 function drawGame() {
-    // Draw background image
-    if (images.background.complete) {
+    // Draw background image if loaded, otherwise fallback
+    if (images.background.complete && images.background.naturalHeight !== 0) {
         ctx.drawImage(images.background, 0, 0, WIDTH, HEIGHT);
     } else {
-        // Fallback to solid color if image not loaded
+        // Fallback to grid pattern if image not loaded
         ctx.fillStyle = '#142814';
         ctx.fillRect(0, 0, WIDTH, HEIGHT);
+        ctx.strokeStyle = '#193219';
+        ctx.lineWidth = 1;
         for (let x = 0; x < WIDTH; x += 60) {
-            ctx.strokeStyle = '#193219';
             ctx.beginPath();
             ctx.moveTo(x, 0);
             ctx.lineTo(x, HEIGHT);
             ctx.stroke();
         }
         for (let y = 0; y < HEIGHT; y += 60) {
-            ctx.strokeStyle = '#193219';
             ctx.beginPath();
             ctx.moveTo(0, y);
             ctx.lineTo(WIDTH, y);
