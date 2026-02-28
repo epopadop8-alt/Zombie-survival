@@ -5,18 +5,22 @@ A fast-paced browser-based survival game where you must defend yourself against 
 ## Features
 
 - **3 Difficulty Levels**: Easy, Medium, and Hard with different zombie speeds and health
-- **Multiple Weapons**: Pistol (quick), Uzi (fast), Shotgun (spread shot)
-- **Ammo System**: Manage ammunition with reload mechanics
-- **Powered-Up Zombies**: Golden-ringed zombies appear after wave 7 with enhanced stats
+- **4 Weapons**: Pistol (quick), Uzi (fast), Shotgun (spread), RPG (area damage)
+- **Ammo System**: Manage ammunition with reload mechanics and visual reload bar
+- **Powered-Up Zombies**: Multiple types appear after wave 7 with color indicators
+  - 🔵 Blue: Speed Zombies (fast and deadly)
+  - 🔴 Red: Damage Zombies (hit twice as hard)
+  - 🟠 Orange: Tank Zombies (extra health)
+- **Boss Fights**: Epic battles every 5 waves!
 - **Shop System**: Earn money by defeating zombies and spend it on upgrades:
   - Damage upgrades
-  - Weapon purchases (Uzi, Shotgun)
+  - Weapon purchases (Uzi $150, Shotgun $200, RPG $300)
   - Health upgrades
   - Ammo capacity upgrades
   - Reload speed improvements
-  - Turrets (auto-shooting defensive towers)
-  - Mines (explosive traps)
-  - Dog companion (fights alongside you)
+  - Turrets $150 (auto-shooting defensive towers)
+  - Mines $100 (explosive traps)
+  - Dog $250 (fights alongside you)
 - **Progressive Difficulty**: Zombies increase in quantity and strength with each wave
 
 ## How to Play
@@ -25,8 +29,8 @@ A fast-paced browser-based survival game where you must defend yourself against 
 - **WASD** or **Arrow Keys**: Move your character
 - **Mouse**: Aim your weapon
 - **Left Click**: Shoot
-- **1/2/3**: Switch weapons (Pistol/Uzi/Shotgun)
-- **R**: Reload ammo
+- **1/2/3/4**: Switch weapons (Pistol/Uzi/Shotgun/RPG)
+- **R**: Reload ammo (watch the green bar above your character!)
 
 ### Gameplay
 1. Select your difficulty from the menu
@@ -63,12 +67,21 @@ A fast-paced browser-based survival game where you must defend yourself against 
 ### Uzi
 - Fire Rate: 150ms
 - Damage: 1 per bullet
+- Cost: $150
 - High rate of fire, useful for groups
 
 ### Shotgun
 - Fire Rate: 600ms
 - Damage: 1 per bullet (fires 3 bullets in spread)
+- Cost: $200
 - Great for close encounters
+
+### RPG
+- Fire Rate: 1000ms
+- Damage: 3x per shot
+- Cost: $300
+- **Area damage** - explodes and hits all zombies in radius!
+- Perfect for handling crowds and bosses
 
 ## Upgrades
 
@@ -76,12 +89,13 @@ Each upgrade can be purchased multiple times (except weapons):
 - **Damage**: Increase bullet damage (+$75)
 - **Uzi**: Buy the Uzi weapon ($150)
 - **Shotgun**: Buy the Shotgun weapon ($200)
+- **RPG**: Buy the RPG weapon ($300)
 - **Health**: Add an extra life (+$50)
 - **Ammo**: Increase max ammo capacity by 5 (+$60)
 - **Reload Speed**: Reduce reload time by 100ms (+$80)
-- **Turret**: Place an auto-turret ($125 each)
+- **Turret**: Place an auto-turret ($150 each)
 - **Mine**: Place an explosive mine ($100 each)
-- **Dog**: Recruit a combat dog companion ($175)
+- **Dog**: Recruit a combat dog companion ($250)
 
 ## Installation
 

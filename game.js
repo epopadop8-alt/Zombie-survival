@@ -77,9 +77,9 @@ class Player {
         this.weapon = "pistol";
         this.ammo = 20;
         this.max_ammo = 20;
-        this.reload_delay = 500;
+        this.reload_delay = 1200;
         this.last_reload = 0;
-        this.fire_delays = { pistol: 400, uzi: 150, shotgun: 600 };
+        this.fire_delays = { pistol: 400, uzi: 150, shotgun: 600, rpg: 1000 };
         this.fire_delay = this.fire_delays.pistol;
         this.last_shot = 0;
         this.SIZE = 60;
@@ -117,6 +117,8 @@ class Player {
                         const spreadDir = { x: Math.cos(angle), y: Math.sin(angle) };
                         bullets.push(new Bullet(center, spreadDir, this.damage));
                     }
+                } else if (this.weapon === "rpg") {
+                    bullets.push(new RPGBullet(center, normalized, this.damage));
                 } else {
                     bullets.push(new Bullet(center, normalized, this.damage));
                 }
@@ -145,6 +147,25 @@ class Player {
             context.strokeStyle = '#c8e6ff';
             context.lineWidth = 3;
             context.strokeRect(this.pos.x + 5, this.pos.y + 5, this.SIZE - 10, this.SIZE - 10);
+        }
+        
+        // Draw reload bar above player
+        const now = Date.now();
+        const reloadProgress = Math.min(1, (now - this.last_reload) / this.reload_delay);
+        
+        if (reloadProgress < 1) {
+            const barWidth = this.SIZE;
+            const barHeight = 6;
+            // Background
+            context.fillStyle = '#333333';
+            context.fillRect(this.pos.x, this.pos.y - 18, barWidth, barHeight);
+            // Progress
+            context.fillStyle = '#00ff00';
+            context.fillRect(this.pos.x, this.pos.y - 18, barWidth * reloadProgress, barHeight);
+            // Border
+            context.strokeStyle = '#00cc00';
+            context.lineWidth = 1;
+            context.strokeRect(this.pos.x, this.pos.y - 18, barWidth, barHeight);
         }
     }
 }
@@ -175,6 +196,51 @@ class Bullet {
         context.fillStyle = '#ffffff';
         context.beginPath();
         context.arc(this.pos.x, this.pos.y, 2, 0, Math.PI * 2);
+        context.fill();
+    }
+}
+
+class RPGBullet {
+    constructor(pos, direction, damage = 1) {
+        this.pos = { ...pos };
+        this.direction = { ...direction };
+        this.damage = damage * 3; // RPG does 3x damage
+        this.alive = true;
+        this.SPEED = 10;
+        this.RADIUS = 8;
+        this.EXPLOSION_RADIUS = 100;
+    }
+
+    update() {
+        this.pos.x += this.direction.x * this.SPEED;
+        this.pos.y += this.direction.y * this.SPEED;
+        if (this.pos.x < 0 || this.pos.x > WIDTH || this.pos.y < 0 || this.pos.y > HEIGHT) {
+            this.alive = false;
+        }
+    }
+
+    explode(zombies, player) {
+        // Deal damage to all zombies in explosion radius
+        for (let z of zombies) {
+            const d = Math.hypot(z.center().x - this.pos.x, z.center().y - this.pos.y);
+            if (d < this.EXPLOSION_RADIUS) {
+                z.health -= this.damage;
+                if (z.health <= 0) {
+                    z.alive = false;
+                    player.money += getKillReward(z.max_hp);
+                }
+            }
+        }
+    }
+
+    draw(context) {
+        context.fillStyle = '#ff6600';
+        context.beginPath();
+        context.arc(this.pos.x, this.pos.y, this.RADIUS, 0, Math.PI * 2);
+        context.fill();
+        context.fillStyle = '#ffaa00';
+        context.beginPath();
+        context.arc(this.pos.x, this.pos.y, 4, 0, Math.PI * 2);
         context.fill();
     }
 }
@@ -584,6 +650,7 @@ window.addEventListener('keydown', (e) => {
         if (e.key === '1') { state.player.weapon = 'pistol'; state.player.fire_delay = state.player.fire_delays.pistol; }
         if (e.key === '2' && state.weapons_owned.includes('uzi')) { state.player.weapon = 'uzi'; state.player.fire_delay = state.player.fire_delays.uzi; }
         if (e.key === '3' && state.weapons_owned.includes('shotgun')) { state.player.weapon = 'shotgun'; state.player.fire_delay = state.player.fire_delays.shotgun; }
+        if (e.key === '4' && state.weapons_owned.includes('rpg')) { state.player.weapon = 'rpg'; state.player.fire_delay = state.player.fire_delays.rpg; }
     }
 });
 
@@ -712,12 +779,12 @@ function drawHowTo() {
         ['WASD / Arrow Keys', 'Move your character'],
         ['Mouse', 'Aim'],
         ['Left Click', 'Shoot'],
-        ['1 / 2 / 3', 'Switch: Pistol / Uzi / Shotgun'],
-        ['R', 'Reload ammo'],
+        ['1 / 2 / 3 / 4', 'Switch: Pistol/Uzi/Shotgun/RPG'],
+        ['R', 'Reload ammo (watch bar!)'],
         ['Survive waves', 'Kill all zombies to proceed'],
         ['Earn $10-20/kill', 'More for tougher zombies'],
-        ['Powered Zombies', 'Gold ring, appear after wave 7'],
-        ['Turrets', 'Auto-shoot nearby zombies']
+        ['Powered Zombies', 'Colors show type after wave 7'],
+        ['RPG weapon', 'Area damage, great for crowds']
     ];
 
     ctx.font = '18px Arial';
@@ -784,7 +851,13 @@ function drawGame() {
 
     for (let i = state.bullets.length - 1; i >= 0; i--) {
         state.bullets[i].update();
-        if (!state.bullets[i].alive) state.bullets.splice(i, 1);
+        if (!state.bullets[i].alive) {
+            // RPG explosions
+            if (state.bullets[i] instanceof RPGBullet) {
+                state.bullets[i].explode(state.zombies, p);
+            }
+            state.bullets.splice(i, 1);
+        }
     }
 
     for (let i = state.zombies.length - 1; i >= 0; i--) {
@@ -801,7 +874,11 @@ function drawGame() {
                 }
                 z.health -= damageDealt;
                 b.alive = false;
-                if (z.health <= 0) {
+                
+                // RPG explodes on hit
+                if (b instanceof RPGBullet) {
+                    b.explode(state.zombies, p);
+                } else if (z.health <= 0) {
                     z.alive = false;
                     p.money += getKillReward(z.max_hp);
                 }
@@ -952,46 +1029,52 @@ function drawShop() {
         disabled: p.money < 200 || weapons_owned.includes('shotgun')
     });
     buttons.push({
+        name: 'rpg',
+        text: weapons_owned.includes('rpg') ? 'RPG (owned)' : 'Buy RPG ($300)',
+        y: 288,
+        disabled: p.money < 300 || weapons_owned.includes('rpg')
+    });
+    buttons.push({
         name: 'health',
         text: `Extra Health    ($50) — HP: ${p.lives}`,
-        y: 288,
+        y: 329,
         disabled: p.money < 50
     });
     buttons.push({
         name: 'ammo',
         text: `More Ammo       ($60) — Max: ${p.max_ammo}`,
-        y: 329,
+        y: 370,
         disabled: p.money < 60
     });
     buttons.push({
         name: 'reload',
         text: `Faster Reload   ($80) — ${p.reload_delay}ms`,
-        y: 370,
+        y: 411,
         disabled: p.money < 80
     });
     buttons.push({
         name: 'turret',
-        text: `Buy Turret ($125) — Owned: ${state.turrets.length}`,
-        y: 411,
-        disabled: p.money < 125
+        text: `Buy Turret ($150) — Owned: ${state.turrets.length}`,
+        y: 452,
+        disabled: p.money < 150
     });
     buttons.push({
         name: 'mine',
         text: `Buy Mine   ($100)  — Laid: ${state.mines.length}`,
-        y: 452,
+        y: 493,
         disabled: p.money < 100
     });
-    const dogText = state.dog ? 'Dog (owned)' : 'Buy Dog ($175)';
+    const dogText = state.dog ? 'Dog (owned)' : 'Buy Dog ($250)';
     buttons.push({
         name: 'dog',
         text: dogText,
-        y: 493,
-        disabled: p.money < 175 || state.dog !== null
+        y: 534,
+        disabled: p.money < 250 || state.dog !== null
     });
     buttons.push({
         name: 'continue',
         text: '▶  Next Wave',
-        y: 534,
+        y: 575,
         disabled: false
     });
 
@@ -1010,12 +1093,13 @@ function drawShop() {
         if (isPointInRect(x, y, buttonRects.dmg) && p.money >= 75) { p.damage++; p.money -= 75; }
         if (isPointInRect(x, y, buttonRects.uzi) && p.money >= 150 && !weapons_owned.includes('uzi')) { weapons_owned.push('uzi'); p.money -= 150; }
         if (isPointInRect(x, y, buttonRects.shotgun) && p.money >= 200 && !weapons_owned.includes('shotgun')) { weapons_owned.push('shotgun'); p.money -= 200; }
+        if (isPointInRect(x, y, buttonRects.rpg) && p.money >= 300 && !weapons_owned.includes('rpg')) { weapons_owned.push('rpg'); p.money -= 300; }
         if (isPointInRect(x, y, buttonRects.health) && p.money >= 50) { p.lives++; p.money -= 50; }
         if (isPointInRect(x, y, buttonRects.ammo) && p.money >= 60) { p.max_ammo += 5; p.money -= 60; }
         if (isPointInRect(x, y, buttonRects.reload) && p.money >= 80) { p.reload_delay = Math.max(200, p.reload_delay - 100); p.money -= 80; }
-        if (isPointInRect(x, y, buttonRects.turret) && p.money >= 125) { state.turrets.push(new Turret(p.center())); p.money -= 125; }
+        if (isPointInRect(x, y, buttonRects.turret) && p.money >= 150) { state.turrets.push(new Turret(p.center())); p.money -= 150; }
         if (isPointInRect(x, y, buttonRects.mine) && p.money >= 100) { state.mines.push(new Mine(p.center())); p.money -= 100; }
-        if (isPointInRect(x, y, buttonRects.dog) && p.money >= 175 && !state.dog) { state.dog = new Dog(); p.money -= 175; }
+        if (isPointInRect(x, y, buttonRects.dog) && p.money >= 250 && !state.dog) { state.dog = new Dog(); p.money -= 250; }
         if (isPointInRect(x, y, buttonRects.continue)) {
             state.wave++;
             state.zombies = spawnWave(state.wave, state.z_speed, state.z_health);
