@@ -180,14 +180,27 @@ class Bullet {
 }
 
 class Zombie {
-    constructor(x, y, health, speed, powered_up = false) {
+    constructor(x, y, health, speed, powered_type = 'normal') {
         this.pos = { x, y };
         this.health = health;
         this.max_hp = health;
         this.speed = speed;
         this.alive = true;
-        this.powered_up = powered_up;
+        this.powered_type = powered_type; // 'normal', 'speed', 'damage', 'tank'
         this.SIZE = 55;
+        this.damage_multiplier = 1;
+        
+        // Apply power-up effects
+        if (powered_type === 'speed') {
+            this.speed *= 1.8;
+            this.damage_multiplier = 1;
+        } else if (powered_type === 'damage') {
+            this.damage_multiplier = 2;
+        } else if (powered_type === 'tank') {
+            this.health *= 1.5;
+            this.max_hp = this.health;
+            this.speed *= 0.8;
+        }
     }
 
     center() {
@@ -228,18 +241,95 @@ class Zombie {
         context.fillStyle = '#00dc50';
         context.fillRect(this.pos.x, this.pos.y - 10, barW * ratio, 6);
 
-        // Powered-up indicator
-        if (this.powered_up) {
-            context.fillStyle = '#ffc800';
+        // Powered-up indicator with color coding
+        if (this.powered_type !== 'normal') {
+            let color, outlineColor;
+            if (this.powered_type === 'speed') {
+                color = '#0099ff'; // Blue for speed
+                outlineColor = '#00ccff';
+            } else if (this.powered_type === 'damage') {
+                color = '#ff3333'; // Red for damage
+                outlineColor = '#ff6666';
+            } else if (this.powered_type === 'tank') {
+                color = '#ffb300'; // Orange for tank
+                outlineColor = '#ffcc66';
+            }
+            
+            context.fillStyle = color;
             context.beginPath();
             context.arc(this.pos.x + this.SIZE / 2, this.pos.y - 20, 8, 0, Math.PI * 2);
             context.fill();
-            context.strokeStyle = '#ffff00';
+            context.strokeStyle = outlineColor;
             context.lineWidth = 2;
             context.beginPath();
             context.arc(this.pos.x + this.SIZE / 2, this.pos.y - 20, 8, 0, Math.PI * 2);
             context.stroke();
         }
+    }
+}
+
+class Boss {
+    constructor(x, y) {
+        this.pos = { x, y };
+        this.health = 30;
+        this.max_hp = 30;
+        this.speed = 1.8;
+        this.alive = true;
+        this.SIZE = 80;
+        this.damage_per_hit = 2;
+    }
+
+    center() {
+        return { x: this.pos.x + this.SIZE / 2, y: this.pos.y + this.SIZE / 2 };
+    }
+
+    moveToward(target) {
+        const diff = { x: target.x - this.center().x, y: target.y - this.center().y };
+        const len = Math.sqrt(diff.x * diff.x + diff.y * diff.y);
+        if (len > 0) {
+            this.pos.x += (diff.x / len) * this.speed;
+            this.pos.y += (diff.y / len) * this.speed;
+        }
+    }
+
+    getRect() {
+        return { x: this.pos.x, y: this.pos.y, w: this.SIZE, h: this.SIZE };
+    }
+
+    draw(context) {
+        // Draw boss with distinctive styling
+        context.fillStyle = '#8b0000';
+        context.fillRect(this.pos.x, this.pos.y, this.SIZE, this.SIZE);
+        context.strokeStyle = '#ff0000';
+        context.lineWidth = 4;
+        context.strokeRect(this.pos.x, this.pos.y, this.SIZE, this.SIZE);
+        
+        // Evil eyes
+        context.fillStyle = '#ffff00';
+        context.fillRect(this.pos.x + 15, this.pos.y + 20, 12, 12);
+        context.fillRect(this.pos.x + 53, this.pos.y + 20, 12, 12);
+        context.fillStyle = '#000000';
+        context.fillRect(this.pos.x + 17, this.pos.y + 22, 8, 8);
+        context.fillRect(this.pos.x + 55, this.pos.y + 22, 8, 8);
+
+        // Health bar (larger than regular zombies)
+        const barW = this.SIZE;
+        const ratio = this.health / this.max_hp;
+        context.fillStyle = '#330000';
+        context.fillRect(this.pos.x, this.pos.y - 12, barW, 8);
+        context.fillStyle = '#ff3333';
+        context.fillRect(this.pos.x, this.pos.y - 12, barW * ratio, 8);
+        
+        // Boss indicator - purple crown
+        context.fillStyle = '#ff00ff';
+        context.beginPath();
+        context.arc(this.pos.x + this.SIZE / 2, this.pos.y - 25, 12, 0, Math.PI * 2);
+        context.fill();
+        context.strokeStyle = '#ff66ff';
+        context.lineWidth = 3;
+        context.beginPath();
+        context.arc(this.pos.x + this.SIZE / 2, this.pos.y - 25, 12, 0, Math.PI * 2);
+        context.stroke();
     }
 }
 
@@ -423,6 +513,18 @@ function spawnWave(wave, zombie_speed, zombie_health) {
     }
 
     let newZombies = [];
+    
+    // Spawn boss every 5 waves (waves 5, 10, 15, etc)
+    if (wave > 1 && wave % 5 === 0) {
+        const bossSide = ['top', 'bottom', 'left', 'right'][Math.floor(Math.random() * 4)];
+        let bx, by;
+        if (bossSide === 'top') { bx = WIDTH / 2; by = -80; }
+        else if (bossSide === 'bottom') { bx = WIDTH / 2; by = HEIGHT; }
+        else if (bossSide === 'left') { bx = -80; by = HEIGHT / 2; }
+        else { bx = WIDTH + 80; by = HEIGHT / 2; }
+        newZombies.push(new Boss(bx, by));
+    }
+
     for (let i = 0; i < wave * 3 + 2; i++) {
         const side = ['top', 'bottom', 'left', 'right'][Math.floor(Math.random() * 4)];
         let x, y;
@@ -433,14 +535,20 @@ function spawnWave(wave, zombie_speed, zombie_health) {
 
         const spd = zombie_speed * (0.85 + Math.random() * 0.3);
         const baseHp = zombie_health + Math.floor(wave / 3) + variance[Math.floor(Math.random() * variance.length)];
-        const isPowered = wave >= 7 && Math.random() < powered_spawn;
+        
+        let powered_type = 'normal';
         let hp = baseHp;
         let speed = spd;
-        if (isPowered) {
-            hp += 2;
-            speed *= 1.3;
+        
+        // Power-up logic starts at wave 7
+        if (wave >= 7 && Math.random() < powered_spawn) {
+            const powerTypes = ['speed', 'damage', 'tank'];
+            powered_type = powerTypes[Math.floor(Math.random() * powerTypes.length)];
+            hp = baseHp + 2;
+            speed = spd * 1.2;
         }
-        newZombies.push(new Zombie(x, y, hp, speed, isPowered));
+        
+        newZombies.push(new Zombie(x, y, hp, speed, powered_type));
     }
     return newZombies;
 }
@@ -453,6 +561,7 @@ function resetGame() {
         turrets: [],
         mines: [],
         dog: null,
+        boss: null,
         wave: 1,
         difficulty: "Medium",
         z_speed: 1.5,
@@ -473,8 +582,8 @@ window.addEventListener('keydown', (e) => {
     if (state.game_state === 'game') {
         if (e.key === 'r' || e.key === 'R') state.player.reload();
         if (e.key === '1') { state.player.weapon = 'pistol'; state.player.fire_delay = state.player.fire_delays.pistol; }
-        if (e.key === '2') { state.player.weapon = 'uzi'; state.player.fire_delay = state.player.fire_delays.uzi; }
-        if (e.key === '3') { state.player.weapon = 'shotgun'; state.player.fire_delay = state.player.fire_delays.shotgun; }
+        if (e.key === '2' && state.weapons_owned.includes('uzi')) { state.player.weapon = 'uzi'; state.player.fire_delay = state.player.fire_delays.uzi; }
+        if (e.key === '3' && state.weapons_owned.includes('shotgun')) { state.player.weapon = 'shotgun'; state.player.fire_delay = state.player.fire_delays.shotgun; }
     }
 });
 
@@ -685,7 +794,12 @@ function drawGame() {
         for (let j = state.bullets.length - 1; j >= 0; j--) {
             const b = state.bullets[j];
             if (b.alive && Math.hypot(z.pos.x + z.SIZE / 2 - b.pos.x, z.pos.y + z.SIZE / 2 - b.pos.y) < z.SIZE / 2 + b.RADIUS) {
-                z.health -= b.damage;
+                let damageDealt = b.damage;
+                // Apply damage multiplier for damage-type powered zombies
+                if (z.powered_type === 'damage') {
+                    damageDealt = b.damage * z.damage_multiplier;
+                }
+                z.health -= damageDealt;
                 b.alive = false;
                 if (z.health <= 0) {
                     z.alive = false;
@@ -695,8 +809,48 @@ function drawGame() {
         }
 
         if (z.alive && Math.hypot(z.pos.x + z.SIZE / 2 - (p.pos.x + p.SIZE / 2), z.pos.y + z.SIZE / 2 - (p.pos.y + p.SIZE / 2)) < (z.SIZE + p.SIZE) / 2) {
-            p.lives--;
+            let damageToPlayer = 1;
+            // Damage-type zombies deal extra damage
+            if (z.powered_type === 'damage') {
+                damageToPlayer = 2;
+            }
+            p.lives -= damageToPlayer;
             z.alive = false;
+            if (p.lives <= 0) state.game_state = 'gameover';
+        }
+    }
+
+    // Handle boss fights
+    if (state.boss) {
+        state.boss.moveToward(p.center());
+
+        // Boss collision with bullets
+        for (let j = state.bullets.length - 1; j >= 0; j--) {
+            const b = state.bullets[j];
+            if (b.alive && Math.hypot(state.boss.pos.x + state.boss.SIZE / 2 - b.pos.x, state.boss.pos.y + state.boss.SIZE / 2 - b.pos.y) < state.boss.SIZE / 2 + b.RADIUS) {
+                state.boss.health -= b.damage;
+                b.alive = false;
+                if (state.boss.health <= 0) {
+                    state.boss.alive = false;
+                    p.money += 200; // Big reward for boss
+                }
+            }
+        }
+
+        // Boss collision with turret bullets
+        for (let t of state.turrets) {
+            const d = Math.hypot(state.boss.center().x - t.pos.x, state.boss.center().y - t.pos.y);
+            if (d < t.RANGE) {
+                const diff = { x: state.boss.center().x - t.pos.x, y: state.boss.center().y - t.pos.y };
+                const len = Math.sqrt(diff.x * diff.x + diff.y * diff.y);
+                const direction = { x: diff.x / len, y: diff.y / len };
+                state.bullets.push(new Bullet(t.pos, direction, t.BULLET_DMG));
+            }
+        }
+
+        // Boss collision with player
+        if (Math.hypot(state.boss.pos.x + state.boss.SIZE / 2 - (p.pos.x + p.SIZE / 2), state.boss.pos.y + state.boss.SIZE / 2 - (p.pos.y + p.SIZE / 2)) < (state.boss.SIZE + p.SIZE) / 2) {
+            p.lives -= state.boss.damage_per_hit;
             if (p.lives <= 0) state.game_state = 'gameover';
         }
     }
@@ -708,6 +862,10 @@ function drawGame() {
     for (let m of state.mines) m.draw(ctx);
     for (let b of state.bullets) b.draw(ctx);
     for (let z of state.zombies) z.draw(ctx);
+    
+    if (state.boss && state.boss.alive) {
+        state.boss.draw(ctx);
+    }
 
     if (state.dog) {
         state.dog.update(p.center(), state.zombies, p);
@@ -716,7 +874,11 @@ function drawGame() {
 
     p.draw(ctx);
 
-    if (state.zombies.length === 0) state.game_state = 'shop';
+    // Check if wave is complete (all zombies and boss defeated)
+    if (state.zombies.length === 0 && (!state.boss || !state.boss.alive)) {
+        state.game_state = 'shop';
+        state.boss = null;
+    }
 
     // HUD
     ctx.fillStyle = 'rgba(0, 0, 0, 190)';
